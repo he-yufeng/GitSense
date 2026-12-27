@@ -119,9 +119,12 @@ gitsense predict vllm-project/vllm#12345
 gitsense triage octocat
 gitsense triage octocat --shallow            # one search call, no per-PR lookups
 gitsense triage octocat --since-last         # only what changed since your last run, with the newest review quoted
+
+# Calibrate effort estimates against your closed issues and PR review wait
+gitsense calibrate octocat --skills python,llm
 ```
 
-`radar` weighs recent merge velocity, maintainer response time, stale-PR ratio, open-to-merged pressure, and outsider-friendliness; `predict` scores one PR from its review decision, draft/conflict/CI status, diff size, tests, and age. `triage` reuses the same scoring across all your open PRs and collapses each into a next action (address the review, fix CI, rebase, ping), fetching the per-PR signals in one batched GraphQL query instead of four REST calls per PR, with an automatic REST fallback. All are triage heuristics, not guarantees.
+`radar` weighs recent merge velocity, maintainer response time, stale-PR ratio, open-to-merged pressure, and outsider-friendliness; `predict` scores one PR from its review decision, draft/conflict/CI status, diff size, tests, and age. `triage` reuses the same scoring across all your open PRs and collapses each into a next action (address the review, fix CI, rebase, ping), fetching the per-PR signals in one batched GraphQL query instead of four REST calls per PR, with an automatic REST fallback. `calibrate` checks difficulty estimates against your closed-issue history, then measures the median wait from opening a merged PR to its first non-self review per repository (sample size set by `--review-prs`, default 20; `0` skips); `find` adds that wait to its effort note for matching repos. All are triage heuristics, not guarantees.
 
 ## Configuration
 
@@ -168,11 +171,7 @@ GitHub search is free (rate-limited without a token). LLM ranking costs whatever
 
 ## Roadmap
 
-**Shipped:** watch mode (`find --watch` digests only the issues you have not seen, per filter set), repo radar (gauge maintainer responsiveness and merge-friendliness before you invest time), PR success prediction (estimate merge probability for a specific draft), profile mode (infer your skills from your public repos, so the issue search seeds itself), PR triage (one next action for every open PR you've authored, worst-first), and difficulty calibration (effort estimates checked against your own closed-issue history). The radar scorecard now folds in the tree itself: CI health (success fraction of the repo's recent workflow runs — a red tree burns your review rounds too) and release cadence (releases in the last year, with quiet repositories flagged), each shown with its number like every other factor.
-
-**Planned:**
-
-- **Broader calibration sources** — fold PR-review velocity (time from your PR to first maintainer reply, per repo) into the difficulty estimate, so the score reflects reviewer bandwidth, not just your own history.
+**Shipped:** watch mode (`find --watch` digests only the issues you have not seen, per filter set), repo radar (gauge maintainer responsiveness and merge-friendliness before you invest time), PR success prediction (estimate merge probability for a specific draft), profile mode (infer your skills from your public repos, so the issue search seeds itself), PR triage (one next action for every open PR you've authored, worst-first), difficulty calibration (effort estimates checked against your own closed-issue history), and PR review wait (median days to first non-self review per repo, folded into the effort note). The radar scorecard now folds in the tree itself: CI health (success fraction of the repo's recent workflow runs — a red tree burns your review rounds too) and release cadence (releases in the last year, with quiet repositories flagged), each shown with its number like every other factor.
 
 ## Contributing
 
