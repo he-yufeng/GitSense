@@ -264,7 +264,7 @@ def _print_results(results: list[dict], skills: list[str], state_dir: str | None
         if r.get("reason"):
             console.print(f"     [italic]{r['reason']}[/italic]")
         difficulty, _ = estimate_difficulty(r, skills)
-        note = effort_note(difficulty, calibration)
+        note = effort_note(difficulty, calibration, r.get("repo"))
         console.print(f"     [dim]{note}[/dim]")
         if r.get("approach"):
             console.print(f"     [bold]How to start:[/bold] {r['approach']}")
@@ -272,12 +272,20 @@ def _print_results(results: list[dict], skills: list[str], state_dir: str | None
 
 @main.command()
 @click.argument("username")
-@click.option("--skills", "-s", default="", help="Your skills, comma-separated (same meaning as find)")
+@click.option(
+    "--skills", "-s", default="", help="Your skills, comma-separated (same meaning as find)"
+)
 @click.option(
     "--limit", "-n", default=50, show_default=True, help="How many closed issues to sample"
 )
 @click.option("--state-dir", default=None, help="State directory (default: ~/.gitsense)")
-def calibrate(username: str, skills: str, limit: int, state_dir: str | None):
+@click.option(
+    "--review-prs",
+    default=20,
+    show_default=True,
+    help="Merged PRs to sample for first-review wait; 0 skips",
+)
+def calibrate(username: str, skills: str, limit: int, state_dir: str | None, review_prs: int):
     """Calibrate difficulty estimates against issues you actually closed.
 
     Pulls the issues assigned to USERNAME that are now closed, pairs each with
@@ -289,8 +297,15 @@ def calibrate(username: str, skills: str, limit: int, state_dir: str | None):
     Example:
         gitsense calibrate octocat --skills python,llm
     """
-    from gitsense.calibrate import build_report, fetch_closed_issues, save_report
+    from gitsense.calibrate import (
+        build_report,
+        collect_review_latency,
+        fetch_closed_issues,
+        save_report,
+    )
 
+    if review_prs < 0:
+        raise click.UsageError("--review-prs cannot be negative")
     skill_list = [s.strip().lower() for s in skills.split(",") if s.strip()]
 
     with console.status(f"[bold blue]Fetching @{username}'s closed issues..."):
@@ -306,7 +321,15 @@ def calibrate(username: str, skills: str, limit: int, state_dir: str | None):
         )
         return
 
-    report = build_report(username, items, skill_list)
+    review_latency = []
+    if review_prs > 0:
+        with console.status(f"[bold blue]Measuring first-review wait on @{username}'s PRs..."):
+            try:
+                review_latency = collect_review_latency(username, per_page=review_prs)
+            except httpx.HTTPStatusError as exc:
+                raise click.ClickException(f"GitHub API error: {exc}") from exc
+
+    report = build_report(username, items, skill_list, review_latency=review_latency)
     path = save_report(report, state_dir)
 
     table = Table(title=f"Difficulty calibration for @{username}")
@@ -320,6 +343,18 @@ def calibrate(username: str, skills: str, limit: int, state_dir: str | None):
             f"{bucket.median_days:g}d" if bucket.median_days is not None else "-",
         )
     console.print(table)
+    if report.review_latency:
+        latency_table = Table(title=f"First-review wait for @{username}'s merged PRs")
+        latency_table.add_column("Repository")
+        latency_table.add_column("PRs", justify="right")
+        latency_table.add_column("Median days to first review", justify="right")
+        for entry in report.review_latency:
+            latency_table.add_row(
+                entry.repo,
+                str(entry.count),
+                f"{entry.median_days:g}d" if entry.median_days is not None else "-",
+            )
+        console.print(latency_table)
     console.print(f"[italic]{report.verdict}[/italic]")
     console.print(f"[dim]Saved to {path}; `gitsense find` annotates results from it.[/dim]")
 

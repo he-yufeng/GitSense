@@ -114,9 +114,12 @@ gitsense predict vllm-project/vllm#12345
 gitsense triage octocat
 gitsense triage octocat --shallow            # 只调一次搜索 API，不逐条查详情
 gitsense triage octocat --since-last         # 只看和上次盘点相比变了什么，新评审摘要一并给出
+
+# 用你真正关闭的 issue 和 PR 首评等待校准工作量估计
+gitsense calibrate octocat --skills python,llm
 ```
 
-`radar` 看近期合入速度、维护者响应时间、stale PR 比例、open-to-merged 压力和外部友好度；`predict` 按某个 PR 的 review 意见、draft/冲突/CI 状态、diff 大小、是否带测试和存活时长打分；`triage` 把同一套打分套到你所有 open PR 上，每条收敛成一个下一步动作（回 review、修 CI、rebase、催合），详情信号用一次批量 GraphQL 查询拿全，不再每个 PR 调四次 REST，GraphQL 失败会自动回退到 REST。都是快速筛查用的启发式，不是保证。
+`radar` 看近期合入速度、维护者响应时间、stale PR 比例、open-to-merged 压力和外部友好度；`predict` 按某个 PR 的 review 意见、draft/冲突/CI 状态、diff 大小、是否带测试和存活时长打分；`triage` 把同一套打分套到你所有 open PR 上，每条收敛成一个下一步动作（回 review、修 CI、rebase、催合），详情信号用一次批量 GraphQL 查询拿全，不再每个 PR 调四次 REST，GraphQL 失败会自动回退到 REST。`calibrate` 用你关掉的 issue 校验工作量估计，再按仓库统计你已合入 PR 从开到首个非本人评审的等待中位数（样本量用 `--review-prs` 指定，默认 20，`0` 跳过）；`find` 会给对应仓库的估计补上这段等待。都是快速筛查用的启发式，不是保证。
 
 ## 配置
 
@@ -163,11 +166,7 @@ GitHub 搜索免费（无 token 有限流）。LLM 排序看你用什么模型�
 
 ## 路线图
 
-**已完成**：订阅模式（`find --watch` 按筛选条件只出增量摘要）、Repo Radar（提 PR 前评估维护者活跃度和仓库合入友好度）、PR 成功率预测（针对某个 draft PR 估计合入概率）、个人主页模式（读你的公开仓库推断技能，issue 搜索不用手动说明会什么）、PR 盘点（把你所有 open PR 按紧急度排序，每条给出下一步动作）、难度校准（每条 `find` 结果带确定性工作量估计，`gitsense calibrate <你>` 拿你真关掉的 issue 检验估计准不准）。Radar 记分卡现在还看代码树本身：CI 健康度（近期 workflow 成功率——树红了你的 PR 也白跑评审轮）和发版节奏（近一年发版数，长期停更会标出），和其他因子一样把数字摆出来。
-
-**规划中**：
-
-- **更广的校准来源**：把 PR 评审速度（你的 PR 到首个维护者回复的时长，按仓分）并进难度估计，分数不只看你自己的历史，也看评审带宽。
+**已完成**：订阅模式（`find --watch` 按筛选条件只出增量摘要）、Repo Radar（提 PR 前评估维护者活跃度和仓库合入友好度）、PR 成功率预测（针对某个 draft PR 估计合入概率）、个人主页模式（读你的公开仓库推断技能，issue 搜索不用手动说明会什么）、PR 盘点（把你所有 open PR 按紧急度排序，每条给出下一步动作）、难度校准（每条 `find` 结果带确定性工作量估计，`gitsense calibrate <你>` 拿你真关掉的 issue 检验估计准不准）、PR 首评等待（按仓库统计从开 PR 到首个非本人评审的中位天数，并进工作量注释）。Radar 记分卡现在还看代码树本身：CI 健康度（近期 workflow 成功率——树红了你的 PR 也白跑评审轮）和发版节奏（近一年发版数，长期停更会标出），和其他因子一样把数字摆出来。
 
 ## 贡献
 
