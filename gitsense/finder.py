@@ -264,14 +264,19 @@ Respond with ONLY the JSON array."""
             c["approach"] = ""
         return candidates[:top_n]
 
-    content = resp.choices[0].message.content.strip()
-    if content.startswith("```"):
-        lines = [line for line in content.split("\n") if not line.strip().startswith("```")]
-        content = "\n".join(lines)
-
     try:
+        if not resp.choices or not isinstance(resp.choices[0].message.content, str):
+            raise ValueError("Missing LLM ranking content")
+        content = resp.choices[0].message.content.strip()
+        if content.startswith("```"):
+            lines = [line for line in content.split("\n") if not line.strip().startswith("```")]
+            content = "\n".join(lines)
         rankings = json.loads(content)
-    except json.JSONDecodeError:
+        if not isinstance(rankings, list) or any(
+            not isinstance(r, dict) or type(r.get("index")) is not int for r in rankings
+        ):
+            raise ValueError("Invalid LLM ranking format")
+    except ValueError:
         for c in candidates[:top_n]:
             c["match_score"] = 5
             c["reason"] = "LLM ranking failed"
@@ -281,7 +286,7 @@ Respond with ONLY the JSON array."""
     # Merge rankings back into candidates
     result = []
     for r in rankings:
-        idx = r.get("index", 0)
+        idx = r["index"]
         if 0 <= idx < len(candidates):
             c = candidates[idx].copy()
             c["match_score"] = r.get("score", 5)

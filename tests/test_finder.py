@@ -289,3 +289,66 @@ def test_render_markdown_report():
     assert "[fix the leak](https://github.com/o/r/issues/1)" in text
     assert "How to start: start in worker.py" in text
     assert text.endswith("\n")
+
+
+@pytest.mark.parametrize(
+    "choices",
+    [
+        [],
+        [None],
+        ["not json"],
+        ['{"rankings": []}'],
+        ["null"],
+        ["[1]"],
+        ['[{"index": "0", "score": 8}]'],
+        ['[{"index": 0.0, "score": 8}]'],
+        ['[{"index": true, "score": 8}]'],
+        ['[{"score": 8, "reason": "no candidate index"}]'],
+        ['[{"index": 1, "score": 8}, null]'],
+    ],
+)
+def test_malformed_llm_rankings_fall_back(monkeypatch, choices):
+    from types import SimpleNamespace
+
+    from gitsense import finder
+
+    _no_llm_env(monkeypatch)
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=c)) for c in choices]
+    )
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: response))
+    )
+    monkeypatch.setattr(finder, "OpenAI", lambda **kwargs: client)
+
+    ranked = finder.rank_with_llm(_candidates(3), ["python"], api_key="sk-test", limit=2)
+
+    assert [r["title"] for r in ranked] == ["issue 0", "issue 1"]
+    assert [r["match_score"] for r in ranked] == [5, 5]
+    assert all(r["reason"] == "LLM ranking failed" for r in ranked)
+    assert all(r["approach"] == "" for r in ranked)
+
+
+@pytest.mark.parametrize("fenced", [False, True])
+def test_valid_llm_rankings_preserve_order_and_scores(monkeypatch, fenced):
+    from types import SimpleNamespace
+
+    from gitsense import finder
+
+    _no_llm_env(monkeypatch)
+    content = '[{"index": 1, "score": 9, "reason": "good fit", "approach": "add test"}]'
+    if fenced:
+        content = "```json\n" + content + "\n```"
+    response = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: response))
+    )
+    monkeypatch.setattr(finder, "OpenAI", lambda **kwargs: client)
+
+    ranked = finder.rank_with_llm(_candidates(3), ["python"], api_key="sk-test", limit=1)
+
+    assert len(ranked) == 1
+    assert ranked[0]["title"] == "issue 1"
+    assert ranked[0]["match_score"] == 9
+    assert ranked[0]["reason"] == "good fit"
+    assert ranked[0]["approach"] == "add test"
