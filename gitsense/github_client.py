@@ -184,9 +184,10 @@ def get_pull_request_reviews(owner: str, repo: str, number: int) -> list[dict[st
 def get_commit_status_state(owner: str, repo: str, ref: str) -> str:
     """Combined CI signal for a commit across legacy statuses and check runs.
 
-    The legacy /status endpoint does not include GitHub Actions check runs,
-    so on Actions-only repos it stays "pending"/empty forever and a red
-    pipeline reads as not-failing. Fold the check-runs conclusions in.
+    The legacy /status endpoint does not include GitHub Actions check runs.
+    GitHub also returns "pending" when there are no legacy statuses. Only
+    report success if all available signals are complete and successful;
+    an empty string means no verified CI status.
     """
     resp = httpx.get(
         f"{GITHUB_API}/repos/{owner}/{repo}/commits/{ref}/status",
@@ -194,9 +195,15 @@ def get_commit_status_state(owner: str, repo: str, ref: str) -> str:
         timeout=15,
     )
     resp.raise_for_status()
-    state = resp.json().get("state", "")
-    if state == "failure":
-        return state
+    payload = resp.json()
+    state = payload.get("state", "")
+    if state in ("failure", "error"):
+        return "failure"
+    if payload.get("total_count") == 0:
+        state = ""
+    pending = state == "pending"
+    successful = state == "success"
+    unverified = state not in ("", "pending", "success")
     page = 1
     while True:
         runs_resp = httpx.get(
@@ -208,12 +215,23 @@ def get_commit_status_state(owner: str, repo: str, ref: str) -> str:
         runs_resp.raise_for_status()
         runs = runs_resp.json().get("check_runs", [])
         for run in runs:
-            if run.get("conclusion") in ("failure", "timed_out", "action_required"):
+            conclusion = run.get("conclusion")
+            if conclusion in ("failure", "timed_out", "action_required"):
                 return "failure"
+            if conclusion is None or run.get("status", "completed") != "completed":
+                pending = True
+            elif conclusion in ("success", "neutral", "skipped"):
+                successful = True
+            else:
+                unverified = True
         if len(runs) < 100:
             break
         page += 1
-    return state
+    if pending:
+        return "pending"
+    if successful and not unverified:
+        return "success"
+    return ""
 
 
 def fetch_user_repos(username: str, per_page: int = 100) -> list[dict[str, Any]]:
