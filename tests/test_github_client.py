@@ -156,3 +156,52 @@ def test_ci_state_pages_check_runs(monkeypatch):
     monkeypatch.setattr(github_client.httpx, "get", fake_get)
 
     assert github_client.get_commit_status_state("o", "r", "abc") == "failure"
+
+
+def test_ci_state_actions_only_green_is_success(monkeypatch):
+    fake_get, _ = _ci_router(
+        {"state": "pending", "total_count": 0},
+        {1: [{"conclusion": "success"}, {"conclusion": "skipped"}]},
+    )
+    monkeypatch.setattr(github_client.httpx, "get", fake_get)
+    assert github_client.get_commit_status_state("o", "r", "abc") == "success"
+
+
+def test_ci_state_pending_action_overrides_green_legacy_status(monkeypatch):
+    fake_get, _ = _ci_router(
+        {"state": "success", "total_count": 1},
+        {1: [{"conclusion": "success"}, {"conclusion": None, "status": "in_progress"}]},
+    )
+    monkeypatch.setattr(github_client.httpx, "get", fake_get)
+    assert github_client.get_commit_status_state("o", "r", "abc") == "pending"
+
+
+def test_ci_state_no_checks_is_unknown(monkeypatch):
+    fake_get, _ = _ci_router({"state": "pending", "total_count": 0}, {1: []})
+    monkeypatch.setattr(github_client.httpx, "get", fake_get)
+    assert github_client.get_commit_status_state("o", "r", "abc") == ""
+
+
+def test_ci_state_pending_legacy_status_stays_pending(monkeypatch):
+    fake_get, _ = _ci_router(
+        {"state": "pending", "total_count": 1}, {1: [{"conclusion": "success"}]}
+    )
+    monkeypatch.setattr(github_client.httpx, "get", fake_get)
+    assert github_client.get_commit_status_state("o", "r", "abc") == "pending"
+
+
+def test_ci_state_cancelled_check_is_not_green(monkeypatch):
+    fake_get, _ = _ci_router(
+        {"state": "success", "total_count": 1}, {1: [{"conclusion": "cancelled"}]}
+    )
+    monkeypatch.setattr(github_client.httpx, "get", fake_get)
+    assert github_client.get_commit_status_state("o", "r", "abc") == ""
+
+
+def test_ci_state_pending_check_on_second_page(monkeypatch):
+    fake_get, _ = _ci_router(
+        {"state": "success", "total_count": 1},
+        {1: [{"conclusion": "success"}] * 100, 2: [{"conclusion": None}]},
+    )
+    monkeypatch.setattr(github_client.httpx, "get", fake_get)
+    assert github_client.get_commit_status_state("o", "r", "abc") == "pending"
