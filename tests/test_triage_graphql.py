@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import httpx
+import pytest
 
 from gitsense import triage
 from gitsense.triage import _build_pr_batch_query, enrich_row, enrich_rows
@@ -188,3 +189,30 @@ def test_enrich_rows_chunks_large_batches(monkeypatch):
     rows = enrich_rows(items, stale_days=14)
     assert len(rows) == 5
     assert len(calls) == 3  # 2 + 2 + 1
+
+
+@pytest.mark.parametrize(
+    ("ci_state", "rollup", "action"),
+    [
+        ("pending", {"state": "PENDING"}, "approved — waiting on CI"),
+        ("pending", {"state": "EXPECTED"}, "approved — waiting on CI"),
+        ("", None, "approved — CI not verified"),
+        ("failure", {"state": "ERROR"}, "fix CI"),
+        ("failure", {"state": "FAILURE"}, "fix CI"),
+    ],
+)
+def test_approved_pr_with_unverified_ci_does_not_nudge(monkeypatch, ci_state, rollup, action):
+    item = _search_item()
+    _stub_rest(
+        monkeypatch,
+        reviews=[{"state": "APPROVED", "user": {"login": "rev1"}}],
+        files=[],
+        ci_state=ci_state,
+    )
+    rest_row = enrich_row(item)
+    node = _gql_node(commits={"nodes": [{"commit": {"statusCheckRollup": rollup}}]})
+    monkeypatch.setattr(
+        "gitsense.github_client.graphql", lambda query, variables=None: _payload(node)
+    )
+    gql_row = enrich_rows([item])[0]
+    assert gql_row.action == rest_row.action == action

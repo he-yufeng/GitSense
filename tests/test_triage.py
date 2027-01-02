@@ -35,7 +35,10 @@ def test_next_action_priority_order():
 
 
 def test_next_action_approved_and_stale():
-    assert _action(review_decision="APPROVED") == "approved & green — nudge for merge"
+    assert _action(review_decision="APPROVED", ci_state="success") == (
+        "approved & green — nudge for merge"
+    )
+    assert _action(review_decision="APPROVED") == "approved — CI not verified"
     assert _action(updated_days=20.0) == "no review in 20d — ping"
     assert _action(updated_days=3.0) == "waiting on reviewer"
 
@@ -80,6 +83,7 @@ def test_build_row_enriched_scores_and_acts():
         pr=_pr_payload(),
         review_decision="APPROVED",
         ci_failing=False,
+        ci_state="success",
         touches_tests=True,
         stale_days=14,
     )

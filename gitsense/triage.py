@@ -61,6 +61,7 @@ def next_action(
     ci_failing: bool,
     updated_days: float,
     stale_days: int,
+    ci_state: str = "",
 ) -> str:
     """Collapse a PR's state into the one thing you should do next.
 
@@ -77,7 +78,11 @@ def next_action(
     if (mergeable_state or "").upper() in {"DIRTY", "CONFLICTING"}:
         return "rebase to clear conflicts"
     if (review_decision or "").upper() == "APPROVED":
-        return _ACTION_READY
+        if ci_state.lower() == "success":
+            return _ACTION_READY
+        if ci_state.lower() in {"pending", "expected"}:
+            return "approved — waiting on CI"
+        return "approved — CI not verified"
     if updated_days >= stale_days:
         return f"no review in {int(updated_days)}d — ping"
     return _ACTION_WAIT
@@ -89,6 +94,7 @@ def build_row(
     pr: dict[str, Any] | None = None,
     review_decision: str | None = None,
     ci_failing: bool = False,
+    ci_state: str = "",
     touches_tests: bool = False,
     stale_days: int = 14,
 ) -> TriageRow:
@@ -131,6 +137,7 @@ def build_row(
             is_draft=draft,
             mergeable_state=mergeable,
             ci_failing=ci_failing if pr is not None else False,
+            ci_state=ci_state if pr is not None else "",
             updated_days=updated_days,
             stale_days=stale_days,
         ),
@@ -184,6 +191,7 @@ def enrich_row(
         pr=pr,
         review_decision=derive_review_decision(reviews),
         ci_failing=(ci_state == "failure"),
+        ci_state=ci_state,
         touches_tests=files_touch_tests(files),
         stale_days=stale_days,
     )
@@ -281,11 +289,13 @@ def _row_from_graphql_node(
         "mergeable_state": _mergeable_state_from_node(node),
         "created_at": node.get("createdAt"),
     }
+    ci_state = _rollup_state(node)
     return build_row(
         item,
         pr=pr,
         review_decision=decision,
-        ci_failing=(_rollup_state(node) == "FAILURE"),
+        ci_failing=ci_state in {"FAILURE", "ERROR"},
+        ci_state=ci_state,
         touches_tests=files_touch_tests(files),
         stale_days=stale_days,
     )
