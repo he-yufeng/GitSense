@@ -94,7 +94,7 @@ Ranking with gpt-4o-mini...
 # Find issues across GitHub, ranked by skill match
 gitsense find --skills python,fastapi --stars 5000 --labels bug
 gitsense find --skills python --no-llm                              # rank by keyword match, no key needed
-gitsense find --skills python --watch                             # digest of what's new since your last watch
+gitsense find --skills python --watch                             # new matches plus changes to issues you already saw
 gitsense find --skills python --model anthropic/claude-sonnet-4 --limit 15
 gitsense find --skills python,llm --format json --out results.json  # export like radar/triage
 gitsense find --skills python,llm --format html --out digest.html   # email-friendly report (inline styles)
@@ -140,7 +140,7 @@ If GITHUB_TOKEN is not set, GitSense falls back to `gh auth token`, so a logged-
 
 ### State Files
 
-Watch history (`find --watch`) and triage snapshots (`triage --since-last`) live in `~/.gitsense`, so they survive running gitsense from any directory. Pass `--state-dir` (or set `GITSENSE_HOME`) to keep them elsewhere. An old `.gitsense` folder in the current directory is copied over once, not deleted.
+Watch history (`find --watch`) and triage snapshots (`triage --since-last`) live in `~/.gitsense`, so they survive running gitsense from any directory. Watch state records a per-issue snapshot (comments, labels, and claim state when `--check-claims` is on), so later runs report both new matches and changes to issues you have already seen. Pass `--state-dir` (or set `GITSENSE_HOME`) to keep it elsewhere. An old `.gitsense` folder in the current directory is copied over once, not deleted.
 
 ### LLM Provider
 
@@ -171,7 +171,7 @@ GitHub search is free (rate-limited without a token). LLM ranking costs whatever
 
 ## Roadmap
 
-**Shipped:** watch mode (`find --watch` digests only the issues you have not seen, per filter set), repo radar (gauge maintainer responsiveness and merge-friendliness before you invest time), PR success prediction (estimate merge probability for a specific draft), profile mode (infer your skills from your public repos, so the issue search seeds itself), PR triage (one next action for every open PR you've authored, worst-first), difficulty calibration (effort estimates checked against your own closed-issue history), and PR review wait (median days to first non-self review per repo, folded into the effort note). The radar scorecard now folds in the tree itself: CI health (success fraction of the repo's recent workflow runs — a red tree burns your review rounds too) and release cadence (releases in the last year, with quiet repositories flagged), each shown with its number like every other factor.
+**Shipped:** watch mode (`find --watch` digests new issues and flags changed comments, labels, or claims on issues you already saw, per filter set), repo radar (gauge maintainer responsiveness and merge-friendliness before you invest time), PR success prediction (estimate merge probability for a specific draft), profile mode (infer your skills from your public repos, so the issue search seeds itself), PR triage (one next action for every open PR you've authored, worst-first), difficulty calibration (effort estimates checked against your own closed-issue history), and PR review wait (median days to first non-self review per repo, folded into the effort note). The radar scorecard now folds in the tree itself: CI health (success fraction of the repo's recent workflow runs — a red tree burns your review rounds too) and release cadence (releases in the last year, with quiet repositories flagged), each shown with its number like every other factor.
 
 ## Contributing
 

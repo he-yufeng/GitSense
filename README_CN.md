@@ -90,6 +90,8 @@ $ gitsense find --skills python,llm,cuda --stars 1000
 # 全站找 issue，按技能匹配度排序
 gitsense find --skills python,fastapi --stars 5000 --labels bug
 gitsense find --skills python --no-llm                              # 按关键词匹配排序，无需 key
+gitsense find --skills python --watch                              # 新匹配，以及已看过的 issue 的变化
+gitsense find --skills python --watch --check-claims               # 同时追踪可能的认领变化
 gitsense find --skills python --model anthropic/claude-sonnet-4 --limit 15
 gitsense find --skills python,llm --format json --out results.json  # 像 radar/triage 一样导出结果
 gitsense find --skills python,llm --format html --out digest.html   # 邮件友好报告（内联样式）
@@ -135,7 +137,7 @@ export GITHUB_TOKEN=your-github-token
 
 ### 状态文件
 
-订阅历史（`find --watch`）和盘点快照（`triage --since-last`）默认存在 `~/.gitsense`，换目录运行也不会丢历史。想换位置就传 `--state-dir` 或设 `GITSENSE_HOME`。如果当前目录还留着旧版生成的 `.gitsense` 文件夹，第一次运行会自动复制到新位置，原文件不动。
+订阅历史（`find --watch`）和盘点快照（`triage --since-last`）默认存在 `~/.gitsense`，换目录运行也不会丢历史。订阅状态会给每个 issue 记一份快照（评论数、标签，以及开启 `--check-claims` 时的认领状态），后续运行既报告新匹配，也提示已看过 issue 的变化。想换位置就传 `--state-dir` 或设 `GITSENSE_HOME`。如果当前目录还留着旧版生成的 `.gitsense` 文件夹，第一次运行会自动复制到新位置，原文件不动。
 
 ### LLM 服务
 
@@ -166,7 +168,7 @@ GitHub 搜索免费（无 token 有限流）。LLM 排序看你用什么模型�
 
 ## 路线图
 
-**已完成**：订阅模式（`find --watch` 按筛选条件只出增量摘要）、Repo Radar（提 PR 前评估维护者活跃度和仓库合入友好度）、PR 成功率预测（针对某个 draft PR 估计合入概率）、个人主页模式（读你的公开仓库推断技能，issue 搜索不用手动说明会什么）、PR 盘点（把你所有 open PR 按紧急度排序，每条给出下一步动作）、难度校准（每条 `find` 结果带确定性工作量估计，`gitsense calibrate <你>` 拿你真关掉的 issue 检验估计准不准）、PR 首评等待（按仓库统计从开 PR 到首个非本人评审的中位天数，并进工作量注释）。Radar 记分卡现在还看代码树本身：CI 健康度（近期 workflow 成功率——树红了你的 PR 也白跑评审轮）和发版节奏（近一年发版数，长期停更会标出），和其他因子一样把数字摆出来。
+**已完成**：订阅模式（`find --watch` 按筛选条件报告新匹配与已看过 issue 的评论、标签或认领变化）、Repo Radar（提 PR 前评估维护者活跃度和仓库合入友好度）、PR 成功率预测（针对某个 draft PR 估计合入概率）、个人主页模式（读你的公开仓库推断技能，issue 搜索不用手动说明会什么）、PR 盘点（把你所有 open PR 按紧急度排序，每条给出下一步动作）、难度校准（每条 `find` 结果带确定性工作量估计，`gitsense calibrate <你>` 拿你真关掉的 issue 检验估计准不准）、PR 首评等待（按仓库统计从开 PR 到首个非本人评审的中位天数，并进工作量注释）。Radar 记分卡现在还看代码树本身：CI 健康度（近期 workflow 成功率——树红了你的 PR 也白跑评审轮）和发版节奏（近一年发版数，长期停更会标出），和其他因子一样把数字摆出来。
 
 ## 贡献
 

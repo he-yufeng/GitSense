@@ -8,6 +8,7 @@ from dataclasses import asdict
 import click
 import httpx
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -176,7 +177,13 @@ def find(
             )
 
     if watch:
-        from gitsense.watch import default_watch_path, diff_watch, load_watch, query_key, save_watch
+        from gitsense.watch import (
+            default_watch_path,
+            diff_watch_changes,
+            load_watch,
+            query_key,
+            save_watch,
+        )
 
         key = query_key(
             skill_list,
@@ -189,18 +196,20 @@ def find(
         )
         path = default_watch_path(state_dir)
         state = load_watch(path)
-        new_results, first_seen = diff_watch(state, key, ranked)
+        diff = diff_watch_changes(state, key, ranked, check_claims=check_claims)
         save_watch(state, path)
-        if first_seen is None:
+        if diff.first_seen is None:
             console.print(
                 f"[dim]First watch for this filter set: {len(ranked)} results recorded as the baseline.[/dim]"
             )
         else:
-            seen_count = len(ranked) - len(new_results)
+            seen_count = len(ranked) - len(diff.new)
             console.print(
-                f"[dim]Watch digest since {first_seen}: {len(new_results)} new, {seen_count} already seen.[/dim]"
+                f"[dim]Watch digest since {diff.first_seen}: {len(diff.new)} new, "
+                f"{len(diff.changed)} changed, {seen_count} already seen.[/dim]"
             )
-            ranked = new_results
+            _print_watch_changes(diff.changed)
+            ranked = diff.new
             if not ranked:
                 return
 
@@ -222,6 +231,24 @@ def find(
             text = render_markdown(ranked, skill_list)
         Path(out).write_text(text, encoding="utf-8")
         console.print(f"\n[green]Wrote report:[/green] {out}")
+
+
+def _print_watch_changes(changed: list[dict]) -> None:
+    if not changed:
+        return
+    console.print("\n[bold yellow]Changed since last watch[/bold yellow]")
+    for item in changed:
+        url = str(item.get("url") or "")
+        ref = str(item.get("repo") or "")
+        tail = url.rstrip("/").rsplit("/", 1)[-1]
+        if tail.isdigit():
+            ref = f"{ref}#{tail}" if ref else url
+        title = str(item.get("title") or "")
+        console.print(f"  [yellow]•[/yellow] [bold]{escape(ref)}[/bold] {escape(title)}")
+        if url:
+            console.print(f"      [dim]{escape(url)}[/dim]")
+        for change in item.get("changes") or []:
+            console.print(f"      [dim]·[/dim] {escape(str(change))}")
 
 
 def _print_results(results: list[dict], skills: list[str], state_dir: str | None = None) -> None:
